@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Cupom de Venda #{{ venda.id_venda }}</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            width: 280px; /* Largura típica de impressora térmica */
+            margin: 5px;
+            padding: 10px;
+        }
+        .header, .info, .totals, .footer {
+            border-bottom: 1px dashed #000;
+            padding-bottom: 5px;
+            margin-bottom: 5px;
+        }
+        .footer {
+            border-bottom: none;
+            border-top: 1px dashed #000;
+            text-align: center;
+            margin-top: 10px;
+            padding-top: 10px;
+        }
+        .header p, .info p {
+            margin: 2px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 5px;
+        }
+        th, td {
+            text-align: left;
+            padding: 2px 0;
+        }
+        .text-right { text-align: right; }
+        .totals p, .parcela-info p {
+            display: flex;
+            justify-content: space-between;
+            margin: 3px 0;
+        }
+        strong { font-weight: bold; }
+        @media print {
+            body { margin: 0; padding: 0; }
+        }
+        .barcode-section {
+            border-top: 1px dashed #000;
+            padding-top: 5px;
+            margin-top: 5px;
+        }
+        .barcode-img {
+            background:
+                linear-gradient(to right,
+                #000 1px, transparent 1px, #000 1px, transparent 1px,
+                #000 2px, transparent 2px, #000 2px, transparent 2px
+                );
+            background-repeat: repeat-x;
+            height: 40px;
+            width: 100%;
+            margin-bottom: 5px;
+            background-size: 1.5% 100%;
+        }
+    </style>
+</head>
+<body onload="window.print(); setTimeout(window.close, 1000);">
+    <div class="header">
+        <p><strong>{{ empresa.nome_fantasia or empresa.razao_social }}</strong></p>
+        <p>{{ empresa.endereco or 'Endereço não informado' }}</p>
+        <p>CNPJ: {{ empresa.cnpj or 'CNPJ não informado' }}</p>
+        <p>Telefone: {{ empresa.telefone or '' }}</p>
+    </div>
+
+    <div class="info">
+        <p><strong>CUPOM DE VENDA Nº: {{ '%06d'|format(venda.id_venda) }}</strong></p>
+        <p>CLIENTE: {{ venda.cliente.nome_razao if venda.cliente else 'CONSUMIDOR FINAL' }}</p>
+        <p>DATA: {{ venda.data_venda.strftime('%d/%m/%Y %H:%M:%S') }}</p>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>DESCRIÇÃO</th>
+                <th class="text-right">VL. UNIT.</th>
+                <th class="text-right">SUBTOTAL</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in venda.itens %}
+            <tr>
+                <td colspan="3">{{ item.produto.descricao }}</td>
+            </tr>
+            <tr>
+                <td>{{ item.quantidade }} x</td>
+                <td class="text-right">R$ {{ "%.2f"|format(item.preco_unitario|float) }}</td>
+                <td class="text-right">R$ {{ "%.2f"|format(item.subtotal|float) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totals">
+        <p><span>Subtotal</span> <span>R$ {{ "%.2f"|format(venda.valor_subtotal|float) }}</span></p>
+        {% if venda.acrescimo > 0 %}<p><span>Acréscimo</span> <span>+ R$ {{ "%.2f"|format(venda.acrescimo|float) }}</span></p>{% endif %}
+        {% if venda.desconto > 0 %}<p><span>Desconto</span> <span>- R$ {{ "%.2f"|format(venda.desconto|float) }}</span></p>{% endif %}
+        <p><strong><span>TOTAL</span> <span>R$ {{ "%.2f"|format(venda.valor_total|float) }}</span></strong></p>
+    </div>
+
+    <div class="info">
+        <p><strong><span>PAGAMENTO</span></strong></p>
+        {% for pagamento in venda.pagamentos %}
+            <p><span>{{ pagamento.forma }}</span> <span>R$ {{ "%.2f"|format(pagamento.valor|float) }}</span></p>
+        {% endfor %}
+        <br>
+        <p><span>Valor Recebido</span> <span>R$ {{ "%.2f"|format(venda.valor_recebido|float) }}</span></p>
+        <p><span>Troco</span> <span>R$ {{ "%.2f"|format(venda.troco|float) }}</span></p>
+    </div>
+
+    {% if parcelas %}
+    <div class="info parcela-info">
+        <p><strong><span>PARCELAMENTO</span></strong></p>
+        {% for p in parcelas %}
+            <p>
+                <span>{{ loop.index }}ª Parcela ({{ p.data_vencimento.strftime('%d/%m/%Y') }})</span>
+                <span>R$ {{ "%.2f"|format(p.valor|float) }}</span>
+            </p>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if venda.codigo_barras_venda %}
+        <div class="info barcode-section">
+            <p style="text-align:center; font-size: 11px; margin-bottom: 5px;">CÓDIGO P/ CONSULTA DE PARCELAS</p>
+            <div class="barcode-img"></div>
+            <p style="text-align:center; font-family: monospace; letter-spacing: 2px;">{{ venda.codigo_barras_venda }}</p>
+        </div>
+    {% endif %}
+    <div class="footer">
+        <p>* OBRIGADO E VOLTE SEMPRE *</p>
+    </div>
+</body>
+</html>

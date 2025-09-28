@@ -1,0 +1,24 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+    .dropdown-menu { display: none; }
+    .dropdown-menu.show { display: block; }
+    /* AQUI: Adicione esta nova classe */
+    .estoque-insuficiente { background-color: #fee2e2; } /* Fundo vermelho claro do Tailwind */
+
+.barcode-section {
+            border-top: 1px dashed #000;
+            padding-top: 5px;
+            margin-top: 5px;
+        }
+        .barcode-img {
+            background:
+                linear-gradient(to right,
+                #000 1px, transparent 1px, #000 1px, transparent 1px,
+                #000 2px, transparent 2px, #000 2px, transparent 2px
+                );
+            background-repeat: repeat-x;
+            height: 40px;
+            width: 100%;
+            margin-bottom: 5px;
+            background-size: 1.5% 100%;
+        }

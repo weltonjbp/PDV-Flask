@@ -1,0 +1,23 @@
+{% extends "auth/auth_base.html" %}
+{% block title %}Registar Novo Utilizador{% endblock %}
+
+{% block content %}
+ <div class="flex items-center justify-center min-h-[calc(100vh-200px)]">
+    <div class="w-full max-w-md">
+        <div class="bg-white shadow-md rounded-lg p-8">
+            <h1 class="text-2xl font-bold text-center text-gray-800 mb-6">Registar Novo Utilizador</h1>
+            <form method="POST">
+                <div class="mb-4">
+                    <label for="username" class="block text-sm font-medium text-gray-700 mb-1">Nome de Utilizador</label>
+                    <input type="text" name="username" id="username" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm" required>
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Palavra-passe</label>
+                    <input type="password" name="password" id="password" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">Registar</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

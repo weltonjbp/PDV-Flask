@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros/_form_helpers.html" import render_field, render_select_field %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-semibold text-gray-800 mb-6">{{ title }}</h1>
+
+<div class="bg-white shadow-md rounded-lg p-6">
+    <form method="POST">
+        {% for field in form_config %}
+            {% if field.type == 'select' %}
+                {# Lógica para o campo de seleção (Fornecedor) #}
+                {% set selected_value = produto[field.name] if produto else '' %}
+                {{ render_select_field(field, options=fornecedores, selected_value=selected_value) }}
+            {% else %}
+                {# Lógica para campos de texto/número normais #}
+                {% set value = produto[field.name] if produto else '' %}
+                {{ render_field(field, value=value) }}
+            {% endif %}
+        {% endfor %}
+        
+        <div class="flex items-center justify-end space-x-4 mt-6">
+            <a href="{{ url_for('produtos_bp.list_produtos') }}" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg">
+                Cancelar
+            </a>
+            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg">
+                Salvar
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Carnê de Pagamento - {{ cliente.nome_razao }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .boleto {
+            background-color: #fff;
+            border: 1px solid #ccc;
+            padding: 10px;
+            margin-bottom: 20px;
+            width: 190mm;
+            margin-left: auto;
+            margin-right: auto;
+            box-shadow: 0 0 5px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+        .header, .footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 8px;
+        }
+        .footer {
+            border-top: 2px solid #000;
+            border-bottom: none;
+            margin-top: 8px;
+            padding-top: 8px;
+        }
+        .logo-empresa { max-height: 45px; }
+        .info-empresa { text-align: right; font-size: 11px; }
+        .campo { border: 1px solid #aaa; padding: 4px; margin-top: 4px; }
+        .campo label { display: block; font-size: 9px; color: #555; margin-bottom: 2px; }
+        .campo-valor { font-weight: 700; font-size: 14px;}
+        .flex { display: flex; gap: 4px; }
+        .flex-item { flex-grow: 1; }
+        .vencimento { background-color: #eee; text-align: center; }
+        .vencimento .campo-valor { font-size: 16px; }
+        .tabela-servicos { width: 100%; margin-top: 8px; border-collapse: collapse; }
+        .tabela-servicos th, .tabela-servicos td { border: 1px solid #aaa; padding: 6px; font-size: 13px; }
+        .tabela-servicos th { background-color: #eee; text-align: left; }
+        .valor-total { text-align: right; }
+        .barcode {
+            margin-top: 10px;
+            text-align: center;
+            font-family: monospace;
+            letter-spacing: 1px;
+            font-size: 12px;
+            word-break: break-all;
+        }
+        .barcode-img {
+            background:
+                linear-gradient(to right,
+                #000 1px, transparent 1px, #000 1px, transparent 1px,
+                #000 2px, transparent 2px, #000 2px, transparent 2px
+                );
+            background-repeat: repeat-x;
+            height: 40px;
+            width: 100%;
+            background-size: 1.5% 100%;
+        }
+
+        @media print {
+            body {
+                background-color: #fff;
+                padding: 0;
+                margin: 0;
+            }
+            .no-print {
+                display: none;
+            }
+            .boleto {
+                width: 96%;
+                margin: 2%;
+                padding: 5mm;
+                box-shadow: none;
+                border: 1px dashed #888;
+                page-break-inside: avoid;
+            }
+            .boleto:last-of-type {
+                border-bottom: 1px dashed #888;
+            }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+
+    <div class="no-print" style="text-align: center; padding: 20px;">
+        <h2>Carnê de Pagamento</h2>
+        <p>A janela de impressão abrirá automaticamente. Se não abrir, pressione CTRL+P.</p>
+    </div>
+
+    {% for conta in contas %}
+    <div class="boleto">
+        <div class="header">
+            <div>
+                {% if empresa and empresa.logo_path %}
+                    <img src="{{ url_for('static', filename='uploads/' + empresa.logo_path) }}" alt="Logo" class="logo-empresa">
+                {% else %}
+                    <h2 style="margin: 0;">{{ empresa.nome_fantasia or 'Nome da Empresa' }}</h2>
+                {% endif %}
+            </div>
+            <div class="info-empresa">
+                <strong>{{ empresa.razao_social or 'Razão Social' }}</strong><br>
+                CNPJ: {{ empresa.cnpj or '00.000.000/0001-00' }}<br>
+                {# --- CÓDIGO ADICIONADO AQUI --- #}
+                <strong style="font-size: 14px;">Documento Nº: {{ '%08d'|format(conta.id_conta) }}</strong>
+            </div>
+        </div>
+
+        <div class="flex">
+            <div class="campo flex-item">
+                <label>CLIENTE</label>
+                <span class="campo-valor">{{ cliente.nome_razao }}</span>
+            </div>
+            <div class="campo">
+                <label>CPF/CNPJ</label>
+                <span class="campo-valor">{{ cliente.cpf_cnpj or 'Não informado' }}</span>
+            </div>
+            <div class="campo vencimento">
+                <label>VENCIMENTO</label>
+                <span class="campo-valor">{{ conta.data_vencimento.strftime('%d/%m/%Y') }}</span>
+            </div>
+        </div>
+
+        <div class="campo">
+            <label>ENDEREÇO</label>
+            <span class="campo-valor">{{ cliente.endereco or 'Não informado' }}</span>
+        </div>
+
+        <table class="tabela-servicos">
+            <thead>
+                <tr>
+                    <th>DESCRIÇÃO DOS SERVIÇOS E TARIFAS</th>
+                    <th style="width: 150px; text-align: right;">VALOR R$</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Parcelamento de Débitos (Venda #{{ conta.id_venda }})<br><strong>Parcela {{ loop.index }} de {{ total_parcelas }}</strong></td>
+                    <td class="valor-total">{{ "%.2f"|format(conta.valor|float) }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="footer">
+            <div class="campo-valor">TOTAL R$</div>
+            <div class="campo-valor" style="font-size: 20px;">{{ "%.2f"|format(conta.valor|float) }}</div>
+        </div>
+
+        <div class="barcode">
+            <div class="barcode-img"></div>
+            {% if conta.venda and conta.venda.codigo_barras_venda %}
+                <span>{{ conta.venda.codigo_barras_venda }}</span>
+            {% else %}
+                <span>(Venda sem código de consulta)</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+
+</body>
+</html>

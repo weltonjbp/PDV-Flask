@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Relatório de Posição de Estoque</title>
+    <style>
+        body { font-family: sans-serif; }
+        h1 { text-align: center; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #dddddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .low-stock { background-color: #ffdddd; }
+    </style>
+</head>
+<body>
+    <h1>Relatório de Posição de Estoque</h1>
+    <p>Gerado em: {{ data_geracao }}</p>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Descrição</th>
+                <th>Estoque Mínimo</th>
+                <th>Estoque Atual</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for produto in produtos %}
+            <tr class="{{ 'low-stock' if produto.estoque_atual <= produto.estoque_minimo else '' }}">
+                <td>{{ produto.id_produto }}</td>
+                <td>{{ produto.descricao }}</td>
+                <td>{{ produto.estoque_minimo }}</td>
+                <td>{{ produto.estoque_atual }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

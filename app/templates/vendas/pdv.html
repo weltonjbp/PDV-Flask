@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<form method="POST" id="form-venda">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2">
+            <div class="bg-white shadow-md rounded-lg">
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold text-gray-800">Itens da Venda (Caixa: {{ caixa.id_caixa }})</h2>
+                </div>
+                <div class="p-4">
+                    <div class="relative">
+                        <input type="text" id="search-produto-venda" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-lg" placeholder="Leia o código de barras ou digite o nome..." autocomplete="off">
+                        <div id="search-results-container" class="absolute z-10 w-full bg-white border border-gray-300 rounded-md mt-1 shadow-lg hidden"></div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-full">
+                        <thead class="border-b bg-gray-50">
+                            <tr>
+                                <th class="py-2 px-2 text-center text-xs font-medium text-gray-500 uppercase w-12">Item</th>
+                                <th class="py-2 px-4 text-left text-xs font-medium text-gray-500 uppercase">Produto</th>
+                                <th class="py-2 px-4 text-left text-xs font-medium text-gray-500 uppercase w-24">Qtd.</th>
+                                <th class="py-2 px-4 text-left text-xs font-medium text-gray-500 uppercase w-32">Preço Unit.</th>
+                                <th class="py-2 px-4 text-left text-xs font-medium text-gray-500 uppercase w-32">Subtotal</th>
+                                <th class="py-2 px-4 text-right text-xs font-medium text-gray-500 uppercase w-16">Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itens-venda-body" class="divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-1">
+            <div class="bg-white shadow-md rounded-lg sticky top-20">
+                <div class="p-4 border-b">
+                    <h2 class="text-lg font-semibold text-gray-800">Finalizar Venda</h2>
+                </div>
+                <div class="p-4 space-y-4">
+                    <div class="flex justify-between items-center text-lg">
+                        <span class="text-gray-600">Subtotal</span>
+                        <span class="font-semibold text-gray-800">R$ <span id="subtotal-venda">0.00</span></span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="acrescimo" class="block text-sm font-medium text-gray-700">Acréscimo (+)</label>
+                            <input type="number" name="acrescimo" id="acrescimo" step="0.01" value="0.00" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                        </div>
+                        <div>
+                            <label for="desconto" class="block text-sm font-medium text-gray-700">Desconto (-)</label>
+                            <input type="number" name="desconto" id="desconto" step="0.01" value="0.00" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                        </div>
+                    </div>
+                    <div class="text-right border-t pt-4">
+                        <p class="text-sm text-gray-500">Total a Pagar</p>
+                        <p class="text-5xl font-bold text-green-600">R$ <span id="total-venda">0.00</span></p>
+                    </div>
+
+                    <div>
+                        <label for="id_cliente" class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
+                        <select id="id_cliente" name="id_cliente" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm">
+                            <option value="">Consumidor Final</option>
+                            {% for cliente in clientes %}<option value="{{ cliente.id_cliente }}">{{ cliente.nome_razao }}</option>{% endfor %}
+                        </select>
+                    </div>
+
+                    <div id="pagamentos-container" class="space-y-3 border-t pt-4">
+                        </div>
+                    <button type="button" id="add-pagamento-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg text-sm">
+                        <i class="fas fa-plus mr-2"></i> Adicionar Pagamento
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-4 border-t pt-4">
+                        <div>
+                             <p class="text-sm font-medium text-gray-700">Total Pago</p>
+                             <p class="text-3xl font-bold text-gray-800">R$ <span id="total-pago">0.00</span></p>
+                        </div>
+                        <div class="text-right">
+                             <p class="text-sm font-medium text-gray-700">Troco</p>
+                             <p class="text-3xl font-bold text-blue-600">R$ <span id="troco-venda">0.00</span></p>
+                        </div>
+                    </div>
+                    
+                    <div class="pt-2">
+                        <button type="submit" id="finalizar-venda-btn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg text-lg flex items-center justify-center">
+                            <i class="fas fa-check-circle mr-2"></i> Finalizar Venda
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div id="parcelamento-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+    <div class="relative top-20 mx-auto p-5 border w-full max-w-2xl shadow-lg rounded-md bg-white">
+        <div class="mt-3">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 border-b pb-3">Gerar Parcelas</h3>
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                    <label for="qtd_parcelas" class="block text-sm font-medium text-gray-700">Nº de Parcelas</label>
+                    <input type="number" id="qtd_parcelas" value="1" min="1" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label for="primeiro_vencimento" class="block text-sm font-medium text-gray-700">1º Vencimento</label>
+                    <input type="date" id="primeiro_vencimento" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                 <div>
+                    <label for="intervalo_dias" class="block text-sm font-medium text-gray-700">Intervalo (dias)</label>
+                    <input type="number" id="intervalo_dias" value="30" min="1" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+            </div>
+            <div class="mt-4">
+                <button id="gerar-parcelas-btn" type="button" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg">Gerar Parcelas</button>
+            </div>
+            <div class="mt-4 overflow-y-auto max-h-60">
+                <table class="w-full min-w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="py-2 px-4 text-left text-xs font-medium text-gray-500 uppercase">Parcela</th>
+                            <th class="py-2 px-4 text-left text-xs font-medium text-gray-500 uppercase">Vencimento</th>
+                            <th class="py-2 px-4 text-right text-xs font-medium text-gray-500 uppercase">Valor (R$)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="parcelas-table-body" class="divide-y divide-gray-200">
+                    </tbody>
+                </table>
+            </div>
+            <div class="items-center px-4 py-3 mt-4 border-t">
+                <div class="flex justify-end space-x-4">
+                    <button id="cancelar-parcelamento-btn" type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg">
+                        Cancelar
+                    </button>
+                    <button id="confirmar-parcelamento-btn" type="button" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg">
+                        Confirmar e Salvar Venda
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# SCRIPT PARA REPOPULAR O FORMULÁRIO #}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const itensNoCarrinho = {{ itens_no_carrinho|tojson|safe }};
+        const pagamentosTentados = {{ pagamentos_tentados|tojson|safe }};
+        const submittedData = {{ submitted_data|tojson|safe }};
+
+        if (itensNoCarrinho && itensNoCarrinho.length > 0) {
+            const { addItemToSale, addNewPaymentLine, updateTotals } = window.pdvFunctions;
+            document.getElementById('pagamentos-container').innerHTML = '';
+            itensNoCarrinho.forEach(item => {
+                addItemToSale({ ...item, quantidade: 1 });
+                const row = document.querySelector(`tr[data-id-produto="${item.id}"] .quantidade-venda`);
+                if (row) row.value = item.quantidade;
+            });
+            pagamentosTentados.forEach(pag => {
+                addNewPaymentLine();
+                const allLines = document.querySelectorAll('.payment-line');
+                const lastLine = allLines[allLines.length - 1];
+                lastLine.querySelector('select[name="forma_pagamento[]"]').value = pag.forma;
+                lastLine.querySelector('input[name="valor_pago[]"]').value = pag.valor.toFixed(2);
+            });
+            if (submittedData) {
+                document.getElementById('acrescimo').value = submittedData.acrescimo || '0.00';
+                document.getElementById('desconto').value = submittedData.desconto || '0.00';
+                document.getElementById('id_cliente').value = submittedData.id_cliente || '';
+            }
+            updateTotals();
+        }
+    });
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vendas.js') }}"></script>
+<script>
+    // Script para auto-impressão do cupom
+    document.addEventListener('DOMContentLoaded', function() {
+        const url = new URL(window.location.href);
+        const lastVendaId = url.searchParams.get('last_venda_id');
+        if (lastVendaId) {
+            const cupomUrl = `/vendas/cupom/${lastVendaId}`;
+            window.open(cupomUrl, '_blank');
+            url.searchParams.delete('last_venda_id');
+            window.history.replaceState({}, document.title, url.toString());
+        }
+    });
+</script>
+
+{# --- NOVO CÓDIGO PARA ESCONDER/MOSTRAR O MENU --- #}
+<style>
+    header.pdv-header-hidden {
+        transform: translateY(-100%);
+    }
+    #header-trigger-zone {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 15px; /* Altura da área de ativação no topo */
+        z-index: 100; /* Garante que fique sobre outros elementos */
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const header = document.querySelector('header');
+
+    if (header) {
+        // Cria a zona de ativação invisível no topo da página
+        const triggerZone = document.createElement('div');
+        triggerZone.id = 'header-trigger-zone';
+        document.body.appendChild(triggerZone);
+
+        // Aplica a transição e esconde o header inicialmente
+        header.style.transition = 'transform 0.3s ease-in-out';
+        header.classList.add('pdv-header-hidden');
+
+        // Evento para MOSTRAR o header
+        triggerZone.addEventListener('mouseenter', () => {
+            header.classList.remove('pdv-header-hidden');
+        });
+
+        // Evento para ESCONDER o header
+        header.addEventListener('mouseleave', () => {
+            header.classList.add('pdv-header-hidden');
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block title %}Detalhes de Contas a Receber{% endblock %}
+
+{% block content %}
+<div>
+    <a href="{{ url_for('financeiro_bp.list_contas_receber') }}" class="text-sm text-blue-600 hover:underline mb-4 inline-block">
+        <i class="fas fa-arrow-left mr-2"></i> Voltar para a Lista de Clientes
+    </a>
+    <h1 class="text-2xl font-semibold text-gray-800">Extrato de Contas a Receber</h1>
+    {% if cliente %}
+        <p class="text-lg text-gray-600">{{ cliente.nome_razao }}</p>
+    {% endif %}
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 my-6">
+    <div class="bg-white p-6 rounded-lg shadow-md">
+        <h3 class="text-sm font-medium text-gray-500">Total em Aberto (Filtrado)</h3>
+        <p class="mt-2 text-3xl font-bold text-red-600">R$ {{ "%.2f"|format(total_em_aberto|float) }}</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow-md">
+        <h3 class="text-sm font-medium text-gray-500">Total Vencido (Filtrado)</h3>
+        <p class="mt-2 text-3xl font-bold text-red-800">R$ {{ "%.2f"|format(total_vencido|float) }}</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow-md">
+        <h3 class="text-sm font-medium text-gray-500">Nº de Parcelas (Filtrado)</h3>
+        {# --- CORREÇÃO AQUI --- #}
+        <p class="mt-2 text-3xl font-bold text-gray-900">{{ num_parcelas_filtradas }}</p>
+    </div>
+</div>
+
+<div class="bg-white shadow-md rounded-lg p-6 mb-6">
+    <form method="GET" action="{{ url_for('financeiro_bp.detalhe_cliente_receber', cliente_id=cliente.id_cliente) }}">
+        <div class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-4 items-end">
+            <div class="md:col-span-2 lg:col-span-1">
+                <label for="data_inicio" class="block text-sm font-medium text-gray-700 mb-1">Venc. Inicial</label>
+                <input type="date" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md" id="data_inicio" name="data_inicio" value="{{ filtros_aplicados.data_inicio }}">
+            </div>
+            <div class="md:col-span-2 lg:col-span-1">
+                <label for="data_fim" class="block text-sm font-medium text-gray-700 mb-1">Venc. Final</label>
+                <input type="date" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md" id="data_fim" name="data_fim" value="{{ filtros_aplicados.data_fim }}">
+            </div>
+            <div class="lg:col-span-2">
+                <label for="venda_id" class="block text-sm font-medium text-gray-700 mb-1">Filtrar por Venda Específica</label>
+                <select id="venda_id" name="venda_id" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md">
+                    <option value="">Todas as Vendas</option>
+                    {% for venda in vendas_do_cliente %}
+                        <option value="{{ venda.id_venda }}" {% if filtros_aplicados.venda_id == venda.id_venda|string %}selected{% endif %}>
+                            Venda #{{ venda.id_venda }} - {{ venda.data_venda.strftime('%d/%m/%Y') }} - R$ {{ "%.2f"|format(venda.valor_total|float) }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="lg:col-span-1 flex space-x-2">
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">Filtrar</button>
+                <a href="{{ url_for('financeiro_bp.detalhe_cliente_receber', cliente_id=cliente.id_cliente) }}" class="w-full text-center bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg">Limpar</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<form id="form-pagamento-multiplo" method="POST" action="{{ url_for('financeiro_bp.baixar_contas_multiplas') }}">
+    
+    <div id="painel-pagamento" class="mb-6 bg-white shadow-md rounded-lg p-6 hidden sticky top-2 z-10">
+        <h2 class="text-lg font-medium text-gray-900 mb-4">Ações para Parcelas Selecionadas</h2>
+        <div class="flex items-center justify-between">
+            <div>
+                <span class="text-sm text-gray-600">Total Selecionado:</span>
+                <span id="total-selecionado" class="text-2xl font-bold text-gray-900 ml-2">R$ 0.00</span>
+            </div>
+            <div class="flex space-x-3">
+                <button type="submit" formaction="{{ url_for('financeiro_bp.gerar_carne') }}" formtarget="_blank" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center">
+                    <i class="fas fa-barcode mr-2"></i> Gerar Carnê
+                </button>
+                <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg flex items-center">
+                    <i class="fas fa-check-double mr-2"></i> Dar Baixa em Lote
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="space-y-8">
+        {% for venda_id, dados_venda in vendas_agrupadas.items() %}
+        <div class="bg-white shadow-md rounded-lg overflow-hidden">
+            <div class="bg-gray-50 p-4 border-b">
+                <h3 class="font-semibold text-gray-800">
+                    Venda #{{ dados_venda.venda_info.id_venda }} 
+                    <span class="font-normal text-gray-600 ml-4">Data: {{ dados_venda.venda_info.data_venda.strftime('%d/%m/%Y') }}</span>
+                    <span class="font-normal text-gray-600 ml-4">Total da Venda: R$ {{ "%.2f"|format(dados_venda.venda_info.valor_total|float) }}</span>
+                </h3>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-full">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-6 py-2 text-center w-12"><input type="checkbox" class="selecionar-todas-venda" data-venda-id="{{ venda_id }}" title="Selecionar Todas as Parcelas desta Venda"></th>
+                            <th class="px-6 py-2 text-left text-xs font-medium text-gray-500 uppercase">ID Parcela</th>
+                            <th class="px-6 py-2 text-left text-xs font-medium text-gray-500 uppercase">Vencimento</th>
+                            <th class="px-6 py-2 text-left text-xs font-medium text-gray-500 uppercase">Valor Aberto</th>
+                            <th class="px-6 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                            <th class="px-6 py-2 text-right text-xs font-medium text-gray-500 uppercase">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+                        {% for conta in dados_venda.parcelas %}
+                        <tr>
+                            <td class="px-6 py-4 text-center">
+                                <input type="checkbox" name="conta_ids" value="{{ conta.id_conta }}" class="parcela-checkbox parcela-venda-{{ venda_id }}" data-valor="{{ conta.valor - (conta.valor_pago or 0) }}">
+                            </td>
+                            <td class="px-6 py-4 text-sm">{{ conta.id_conta }}</td>
+                            <td class="px-6 py-4 text-sm">{{ conta.data_vencimento.strftime('%d/%m/%Y') }}</td>
+                            <td class="px-6 py-4 text-sm font-semibold">R$ {{ "%.2f"|format(conta.valor - (conta.valor_pago or 0)) }}</td>
+                            <td class="px-6 py-4 text-sm">
+                                {% if conta.data_vencimento.date() < hoje %}
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">Vencida</span>
+                                {% else %}
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">Em Aberto</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm font-medium">
+                                <button type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-1 px-3 rounded-lg text-xs btn-pagamento-detalhado"
+                                        data-conta-id="{{ conta.id_conta }}"
+                                        data-valor-aberto="{{ conta.valor - (conta.valor_pago or 0) }}"
+                                        title="Registar pagamento detalhado (parcial, com juros, etc.)">
+                                    Pagar
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% else %}
+            <div class="bg-white shadow-md rounded-lg p-10 text-center">
+                <p class="text-gray-500">Nenhuma conta pendente encontrada para este cliente ou para os filtros selecionados.</p>
+            </div>
+        {% endfor %}
+    </div>
+</form>
+
+
+<div id="pagamento-detalhado-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+    <div class="relative top-10 mx-auto p-5 border w-full max-w-lg shadow-lg rounded-md bg-white">
+        <form id="form-pagamento-detalhado" method="POST" action="{{ url_for('financeiro_bp.pagamento_detalhado') }}">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 border-b pb-3">Registar Pagamento Detalhado</h3>
+            <input type="hidden" id="detalhe_id_conta" name="id_conta">
+            <div class="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Valor Original Aberto</label>
+                    <p id="detalhe_valor_aberto" class="mt-1 text-xl font-semibold text-gray-900">R$ 0.00</p>
+                </div>
+                <div>
+                    <label for="detalhe_data_pagamento" class="block text-sm font-medium text-gray-700">Data do Pagamento</label>
+                    <input type="date" id="detalhe_data_pagamento" name="data_pagamento" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+            </div>
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label for="detalhe_juros" class="block text-sm font-medium text-gray-700">Juros (R$)</label>
+                    <input type="number" id="detalhe_juros" name="juros" value="0.00" step="0.01" class="calc-field mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                <div>
+                    <label for="detalhe_multa" class="block text-sm font-medium text-gray-700">Multa (R$)</label>
+                    <input type="number" id="detalhe_multa" name="multa" value="0.00" step="0.01" class="calc-field mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+                 <div>
+                    <label for="detalhe_desconto" class="block text-sm font-medium text-gray-700">Desconto (R$)</label>
+                    <input type="number" id="detalhe_desconto" name="desconto" value="0.00" step="0.01" class="calc-field mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md">
+                </div>
+            </div>
+            <div class="mt-4 bg-gray-50 p-4 rounded-lg text-right">
+                <p class="text-sm font-medium text-gray-500">Total Atualizado a Pagar</p>
+                <p id="detalhe_total_pagar" class="text-2xl font-bold text-gray-900">R$ 0.00</p>
+            </div>
+            <div class="mt-4">
+                 <label for="detalhe_valor_pago" class="block text-sm font-medium text-gray-700">Valor a Ser Pago Agora</label>
+                 <input type="number" id="detalhe_valor_pago" name="valor_pago" required step="0.01" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md text-lg">
+            </div>
+            <div class="items-center px-4 py-3 mt-6 border-t">
+                <div class="flex justify-end space-x-4">
+                    <button id="cancelar-pagamento-detalhado-btn" type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg">Cancelar</button>
+                    <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg">Confirmar Pagamento</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Constantes para o modal de pagamento detalhado
+    const modal = document.getElementById('pagamento-detalhado-modal');
+    const btnCancelarDetalhado = document.getElementById('cancelar-pagamento-detalhado-btn');
+    const detalheIdConta = document.getElementById('detalhe_id_conta');
+    const detalheValorAberto = document.getElementById('detalhe_valor_aberto');
+    const detalheDataPagamento = document.getElementById('detalhe_data_pagamento');
+    const detalheJuros = document.getElementById('detalhe_juros');
+    const detalheMulta = document.getElementById('detalhe_multa');
+    const detalheDesconto = document.getElementById('detalhe_desconto');
+    const detalheTotalPagar = document.getElementById('detalhe_total_pagar');
+    const detalheValorPago = document.getElementById('detalhe_valor_pago');
+
+    // Constantes para seleção de checkboxes e painel de ações
+    const painelPagamento = document.getElementById('painel-pagamento');
+    const totalSelecionadoEl = document.getElementById('total-selecionado');
+    const todosCheckboxes = document.querySelectorAll('.parcela-checkbox');
+    const selecionarTodasVenda = document.querySelectorAll('.selecionar-todas-venda');
+
+    // --- LÓGICA DO PAINEL DE AÇÕES ---
+    function atualizarTotal() {
+        let total = 0;
+        let count = 0;
+        todosCheckboxes.forEach(cb => {
+            if (cb.checked) {
+                total += parseFloat(cb.dataset.valor);
+                count++;
+            }
+        });
+        if (totalSelecionadoEl) {
+            totalSelecionadoEl.textContent = `R$ ${total.toFixed(2)}`;
+        }
+        if (painelPagamento) {
+            painelPagamento.classList.toggle('hidden', count === 0);
+        }
+    }
+
+    todosCheckboxes.forEach(cb => cb.addEventListener('change', atualizarTotal));
+
+    selecionarTodasVenda.forEach(masterCb => {
+        masterCb.addEventListener('change', function() {
+            const vendaId = this.dataset.vendaId;
+            document.querySelectorAll(`.parcela-venda-${vendaId}`).forEach(cb => {
+                cb.checked = this.checked;
+            });
+            atualizarTotal();
+        });
+    });
+
+    // --- LÓGICA DO MODAL DE PAGAMENTO DETALHADO ---
+    function calcularTotalModal() {
+        const valorAberto = parseFloat(detalheValorAberto.textContent.replace('R$ ', '')) || 0;
+        const juros = parseFloat(detalheJuros.value) || 0;
+        const multa = parseFloat(detalheMulta.value) || 0;
+        const desconto = parseFloat(detalheDesconto.value) || 0;
+        const total = valorAberto + juros + multa - desconto;
+        detalheTotalPagar.textContent = `R$ ${total.toFixed(2)}`;
+        detalheValorPago.value = total.toFixed(2);
+    }
+    
+    document.querySelectorAll('.calc-field').forEach(field => {
+        field.addEventListener('input', calcularTotalModal);
+    });
+
+    document.querySelectorAll('.btn-pagamento-detalhado').forEach(button => {
+        button.addEventListener('click', function() {
+            const contaId = this.dataset.contaId;
+            const valorAberto = parseFloat(this.dataset.valorAberto);
+            detalheIdConta.value = contaId;
+            detalheValorAberto.textContent = `R$ ${valorAberto.toFixed(2)}`;
+            detalheDataPagamento.value = new Date().toISOString().split('T')[0];
+            detalheJuros.value = '0.00';
+            detalheMulta.value = '0.00';
+            detalheDesconto.value = '0.00';
+            calcularTotalModal();
+            modal.classList.remove('hidden');
+        });
+    });
+
+    if (btnCancelarDetalhado) {
+        btnCancelarDetalhado.addEventListener('click', () => {
+            modal.classList.add('hidden');
+        });
+    }
+});
+</script>
+{% endblock %}

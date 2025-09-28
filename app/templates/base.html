@@ -1,0 +1,184 @@
+{# Define a estrutura de dados do menu num único local #}
+{% set navigation_items = [
+    {
+        'title': 'Cadastros', 'icon': 'fa-archive', 'children': [
+            {'title': 'Clientes', 'icon': 'fa-users', 'url': url_for('clientes_bp.list_clientes')},
+            {'title': 'Fornecedores', 'icon': 'fa-truck-field', 'url': url_for('fornecedores_bp.list_fornecedores')},
+            {'title': 'Produtos', 'icon': 'fa-boxes-stacked', 'url': url_for('produtos_bp.list_produtos')}
+        ]
+    },
+    {
+        'title': 'Operações', 'icon': 'fa-cogs', 'children': [
+            {'title': 'PDV (Ponto de Venda)', 'icon': 'fa-cash-register', 'url': url_for('vendas_bp.pdv'), 'is_bold': True},
+            {'is_divider': True},
+            {'title': 'Histórico de Compras', 'icon': 'fa-shopping-basket', 'url': url_for('compras_bp.list_compras')},
+            {'title': 'Histórico de Vendas', 'icon': 'fa-tags', 'url': url_for('vendas_bp.list_vendas')},
+            {'title': 'Gestão de Caixa', 'icon': 'fa-cash-register', 'url': url_for('caixa_bp.list_caixas')}
+        ]
+    },
+    {
+        'title': 'Financeiro', 'icon': 'fa-dollar-sign', 'children': [
+            {'title': 'Contas a Receber', 'icon': 'fa-arrow-down', 'url': url_for('financeiro_bp.list_contas_receber')},
+            {'title': 'Contas a Pagar', 'icon': 'fa-arrow-up', 'url': url_for('financeiro_bp.list_contas_pagar')}
+        ]
+    }
+] %}
+
+{# Adiciona o menu de Relatórios condicionalmente #}
+{% if current_user.is_authenticated and current_user.role == 'admin' %}
+    {% set relatorios_item = {
+        'title': 'Relatórios', 'icon': 'fa-chart-bar', 'children': [
+            {'title': 'Posição de Estoque', 'icon': 'fa-boxes-stacked', 'url': url_for('relatorios_bp.relatorio_estoque')},
+            {'title': 'Vendas por Período', 'icon': 'fa-chart-line', 'url': url_for('relatorios_bp.relatorio_vendas_periodo')}
+        ]
+    } %}
+    {% set navigation_items = navigation_items + [relatorios_item] %}
+{% endif %}
+
+{# Adiciona o menu de Configurações #}
+{% if current_user.is_authenticated %}
+    {% set configuracoes_item = {
+        'title': 'Configurações', 'icon': 'fa-cog', 'children': [
+            {'title': 'Perfil da Empresa', 'icon': 'fa-building', 'url': url_for('empresa_bp.perfil')}
+        ]
+    } %}
+    {% set navigation_items = navigation_items + [configuracoes_item] %}
+{% endif %}
+
+
+{# Macro para desenhar o menu dropdown do desktop #}
+{% macro render_desktop_dropdown(item) %}
+<div class="relative">
+    <button class="nav-dropdown-toggle flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100">
+        <i class="fas {{ item.icon }} fa-fw mr-2"></i>
+        <span>{{ item.title }}</span>
+        <i class="fas fa-chevron-down ml-2 text-xs"></i>
+    </button>
+    <div class="dropdown-menu absolute right-0 mt-2 w-64 bg-white rounded-md shadow-lg py-1 z-50">
+        {% for child in item.children %}
+            {% if child.is_divider %}
+                <div class="border-t my-1"></div>
+            {% else %}
+                <a href="{{ child.url }}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 {{ 'font-bold' if child.is_bold }}">
+                    <i class="fas {{ child.icon }} fa-fw mr-3 text-gray-400"></i>{{ child.title }}
+                </a>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endmacro %}
+
+{# Macro para desenhar uma secção do menu mobile #}
+{% macro render_mobile_menu_section(item) %}
+    <h3 class="px-4 pt-3 pb-2 text-sm font-semibold text-gray-500">{{ item.title }}</h3>
+    {% for child in item.children %}
+         {% if not child.is_divider %}
+            <a href="{{ child.url }}" class="flex items-center pl-8 pr-4 py-2 text-base text-gray-700 hover:bg-gray-100 {{ 'font-bold' if child.is_bold }}">
+                <i class="fas {{ child.icon }} fa-fw mr-3 text-gray-400"></i>{{ child.title }}
+            </a>
+        {% endif %}
+    {% endfor %}
+{% endmacro %}
+
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ERP Flask{% endblock %}</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+<style>
+
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+    .dropdown-menu { display: none; }
+    .dropdown-menu.show { display: block; }
+    /* AQUI: Adicione esta nova classe */
+    .estoque-insuficiente { background-color: #fee2e2; } /* Fundo vermelho claro do Tailwind */
+
+</style>
+
+</head>
+<body class="bg-gray-100">
+    <div class="flex flex-col h-screen">
+        <header class="bg-white shadow-md sticky top-0 z-40">
+            <div class="container mx-auto px-4">
+                <div class="flex justify-between items-center h-16">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 bg-green-600 rounded-lg flex items-center justify-center mr-3">
+                            <i class="fas fa-cash-register text-white"></i>
+                        </div>
+                        <a href="{{ url_for('dashboard_bp.index') }}" class="text-lg font-bold text-gray-900 hidden sm:block">Gmap Sistemas</a>
+                    </div>
+
+                    <nav class="hidden md:flex items-center space-x-2">
+                        {% for item in navigation_items %}
+                            {{ render_desktop_dropdown(item) }}
+                        {% endfor %}
+                    </nav>
+
+                    <div class="flex items-center space-x-4">
+                        {% if current_user.is_authenticated %}
+                            <div class="text-right hidden sm:block">
+                                <p class="text-sm font-medium text-gray-900">{{ current_user.username }}</p>
+                                <p class="text-xs text-gray-500 capitalize">{{ current_user.role }}</p>
+                            </div>
+                            <a href="{{ url_for('auth_bp.logout') }}" class="text-gray-500 hover:text-red-600 p-2 rounded-full" title="Sair"><i class="fas fa-sign-out-alt"></i></a>
+                        {% else %}
+                             <a href="{{ url_for('auth_bp.login') }}" class="text-sm font-medium text-gray-700 hover:text-green-600">Login</a>
+                        {% endif %}
+                        <button id="mobile-menu-button" class="md:hidden text-gray-500 p-2"><i class="fas fa-bars"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="mobile-menu" class="hidden md:hidden bg-white border-t">
+                {% for item in navigation_items %}
+                    {{ render_mobile_menu_section(item) }}
+                {% endfor %}
+            </div>
+        </header>
+
+        <main class="p-4 md:p-6 flex-1 overflow-y-auto">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        {% set color_map = {'success': 'green', 'danger': 'red', 'warning': 'yellow', 'info': 'blue'} %}
+                        {% set color = color_map.get(category, 'gray') %}
+                        <div class="bg-{{ color }}-100 border-l-4 border-{{ color }}-500 text-{{ color }}-700 p-4 mb-4" role="alert">
+                            <p>{{ message }}</p>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const dropdownToggles = document.querySelectorAll('.nav-dropdown-toggle');
+        const closeAllDropdowns = () => { document.querySelectorAll('.dropdown-menu').forEach(menu => menu.classList.remove('show')); };
+        dropdownToggles.forEach(toggle => {
+            toggle.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const menu = toggle.nextElementSibling;
+                const isVisible = menu.classList.contains('show');
+                closeAllDropdowns();
+                if (!isVisible) menu.classList.add('show');
+            });
+        });
+        window.addEventListener('click', closeAllDropdowns);
+        const mobileMenuButton = document.getElementById('mobile-menu-button');
+        const mobileMenu = document.getElementById('mobile-menu');
+        if (mobileMenuButton) { mobileMenuButton.addEventListener('click', () => mobileMenu.classList.toggle('hidden')); }
+    });
+    </script>
+    
+    {% block scripts %}{% endblock %}
+</body>
+</html>
